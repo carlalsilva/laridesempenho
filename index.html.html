@@ -139,30 +139,6 @@
             </div>
         </div>
 
-        <!-- CARDS DE RESUMO GERAL -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
-            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/70">
-                <p class="text-xs uppercase font-bold tracking-wider text-slate-400">Total de Questões</p>
-                <p class="text-3xl font-extrabold text-slate-800 mt-1" id="total-questoes">0</p>
-                <p class="text-xs text-slate-500 mt-1" id="assuntos-estudados">0 de 56 tópicos iniciados</p>
-            </div>
-            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/70">
-                <p class="text-xs uppercase font-bold tracking-wider text-slate-400">Taxa de Acerto Geral</p>
-                <p class="text-3xl font-extrabold text-emerald-600 mt-1" id="taxa-acerto">0.0%</p>
-                <p class="text-xs text-slate-500 mt-1">Meta recomendada FCC: ≥ 75%</p>
-            </div>
-            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/70">
-                <p class="text-xs uppercase font-bold tracking-wider text-slate-400">Variação Semanal</p>
-                <p class="text-3xl font-extrabold text-indigo-600 mt-1" id="variacao-semanal">--</p>
-                <p class="text-xs text-slate-500 mt-1" id="variacao-legenda">Comparativo com a semana anterior</p>
-            </div>
-            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/70">
-                <p class="text-xs uppercase font-bold tracking-wider text-slate-400">Nota de Corte Mínima</p>
-                <p class="text-3xl font-extrabold text-slate-800 mt-1">6,00</p>
-                <p class="text-xs text-slate-500 mt-1">Exigência mínima do Edital (60%)</p>
-            </div>
-        </div>
-
         <!-- COMPARATIVO POR ORIGEM: SIMULADOS/PROVAS FCC vs BANCO DE QUESTÕES -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
             <div class="bg-gradient-to-br from-indigo-50 to-blue-50/60 border border-indigo-200/80 p-5 rounded-2xl flex items-center justify-between gap-4">
@@ -765,10 +741,23 @@
         let chartInstance = null;
         let chartErrosInstance = null;
 
+        // Normaliza nomes antigos de disciplinas para manter compatibilidade total com backups anteriores
+        function normalizarDisciplinaLegada(disciplina) {
+            if (!disciplina) return disciplina;
+            const d = disciplina.trim();
+            if (d.toLowerCase() === 'conhecimentos específicos') {
+                return 'Específicos • Pedagogo';
+            }
+            return d;
+        }
+
         let dadosEstudo = [];
         try {
             const salvo = localStorage.getItem('seduc_ma_edital_dados_v2');
-            dadosEstudo = salvo ? JSON.parse(salvo) : [];
+            dadosEstudo = salvo ? JSON.parse(salvo).map(item => ({
+                ...item,
+                disciplina: normalizarDisciplinaLegada(item.disciplina)
+            })) : [];
         } catch (e) {
             dadosEstudo = [];
         }
@@ -776,7 +765,10 @@
         let cadernoErros = [];
         try {
             const errosSalvos = localStorage.getItem('seduc_ma_caderno_erros_v2');
-            cadernoErros = errosSalvos ? JSON.parse(errosSalvos) : [];
+            cadernoErros = errosSalvos ? JSON.parse(errosSalvos).map(item => ({
+                ...item,
+                disciplina: normalizarDisciplinaLegada(item.disciplina)
+            })) : [];
         } catch (e) {
             cadernoErros = [];
         }
@@ -1925,7 +1917,7 @@
                             data: cols[0].trim(),
                             semana: cols[1].trim(),
                             origem: cols[2].trim() || 'Banco de Questões',
-                            disciplina: cols[3].trim(),
+                            disciplina: normalizarDisciplinaLegada(cols[3]),
                             assunto: cols[4].trim(),
                             feitas: feitas,
                             acertos: Math.min(acertos, feitas)
@@ -1940,7 +1932,7 @@
                             data: cols[0].trim(),
                             semana: cols[1].trim(),
                             origem: 'Banco de Questões',
-                            disciplina: cols[2].trim(),
+                            disciplina: normalizarDisciplinaLegada(cols[2]),
                             assunto: cols[3].trim(),
                             feitas: feitas,
                             acertos: Math.min(acertos, feitas)
@@ -2036,7 +2028,7 @@
             linhas.forEach((linha, index) => {
                 const cols = linha.includes('\t') ? linha.split('\t') : linha.split(';');
                 if (cols.length >= 8) {
-                    const disc = cols[2].trim();
+                    const disc = normalizarDisciplinaLegada(cols[2]);
                     if (disc.toLowerCase() === 'disciplina') return;
                     novosErros.push({
                         id: Date.now() + index,
@@ -2051,7 +2043,7 @@
                         revisado: false
                     });
                 } else if (cols.length === 7) {
-                    const disc = cols[1].trim();
+                    const disc = normalizarDisciplinaLegada(cols[1]);
                     if (disc.toLowerCase() === 'disciplina') return;
                     novosErros.push({
                         id: Date.now() + index,
@@ -2115,8 +2107,14 @@
                 try {
                     const pacote = JSON.parse(e.target.result);
                     if (Array.isArray(pacote.dadosEstudo) || Array.isArray(pacote.cadernoErros) || Array.isArray(pacote.redacoesLista)) {
-                        dadosEstudo = pacote.dadosEstudo || [];
-                        cadernoErros = pacote.cadernoErros || [];
+                        dadosEstudo = (pacote.dadosEstudo || []).map(item => ({
+                            ...item,
+                            disciplina: normalizarDisciplinaLegada(item.disciplina)
+                        }));
+                        cadernoErros = (pacote.cadernoErros || []).map(item => ({
+                            ...item,
+                            disciplina: normalizarDisciplinaLegada(item.disciplina)
+                        }));
                         redacoesLista = pacote.redacoesLista || [];
                         salvarNoNavegadorSeguro();
                         renderizarDashboard();
